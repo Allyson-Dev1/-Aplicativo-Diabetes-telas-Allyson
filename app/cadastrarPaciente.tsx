@@ -1,8 +1,9 @@
-"use client";
-
 import React, { useState } from "react";
 import {
   View,
+  Text,
+  TextInput,
+  TouchableOpacity,
   StyleSheet,
   ScrollView,
   SafeAreaView,
@@ -13,79 +14,68 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { colors } from "@/styles/colors";
-import ButtonWithIcon from "@/components/Button";
-import Card from "@/components/Card";
-import CustomInput from "@/components/CustomInput";
+import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { formatCPF, formatDate, validateCPF, validateDate } from "@/utils/formatters";
-
-interface PatientData {
-  nome: string;
-  nomeSocial: string;
-  cpf: string;
-  dataNascimento: string;
-  numeroSUS: string;
-}
 
 const CadastroPaciente = () => {
   const router = useRouter();
   const windowWidth = Dimensions.get("window").width;
 
-  const [formData, setFormData] = useState<PatientData>({
-    nome: "",
-    nomeSocial: "",
-    cpf: "",
-    dataNascimento: "",
-    numeroSUS: "",
-  });
+  const [nome, setNome] = useState("");
+  const [nomeSocial, setNomeSocial] = useState("");
+  const [cpf, setCpf] = useState("");
+  const [dataNascimento, setDataNascimento] = useState("");
+  const [numeroSUS, setNumeroSUS] = useState("");
 
-  const [errors, setErrors] = useState<Partial<PatientData>>({});
-
-  const updateFormData = (field: keyof PatientData, value: string) => {
-    setFormData((prev: PatientData) => ({ ...prev, [field]: value }));
-    // Limpa o erro do campo quando o usuário começa a digitar
-    if (errors[field]) {
-      setErrors((prev: Partial<PatientData>) => ({ ...prev, [field]: undefined }));
+  const formatCPF = (text: string) => {
+    const cleaned = text.replace(/\D/g, "");
+    let formatted = cleaned;
+    if (cleaned.length > 3) {
+      formatted = cleaned.substring(0, 3) + "." + cleaned.substring(3);
     }
+    if (cleaned.length > 6) {
+      formatted = formatted.substring(0, 7) + "." + formatted.substring(7);
+    }
+    if (cleaned.length > 9) {
+      formatted = formatted.substring(0, 11) + "-" + formatted.substring(11);
+    }
+    if (formatted.length > 14) {
+      formatted = formatted.substring(0, 14);
+    }
+    return formatted;
   };
 
-  const validateForm = (): boolean => {
-    const newErrors: Partial<PatientData> = {};
-
-    if (!formData.nome.trim()) {
-      newErrors.nome = "Nome é obrigatório";
+  const formatDate = (text: string) => {
+    const cleaned = text.replace(/\D/g, "");
+    let formatted = cleaned;
+    if (cleaned.length > 2) {
+      formatted = cleaned.substring(0, 2) + "/" + cleaned.substring(2);
     }
-
-    if (!formData.cpf.trim()) {
-      newErrors.cpf = "CPF é obrigatório";
-    } else if (!validateCPF(formData.cpf)) {
-      newErrors.cpf = "CPF inválido";
+    if (cleaned.length > 4) {
+      formatted = formatted.substring(0, 5) + "/" + formatted.substring(5);
     }
-
-    if (!formData.dataNascimento.trim()) {
-      newErrors.dataNascimento = "Data de nascimento é obrigatória";
-    } else if (!validateDate(formData.dataNascimento)) {
-      newErrors.dataNascimento = "Data de nascimento inválida";
+    if (formatted.length > 10) {
+      formatted = formatted.substring(0, 10);
     }
-
-    if (!formData.numeroSUS.trim()) {
-      newErrors.numeroSUS = "Número do SUS é obrigatório";
-    } else if (formData.numeroSUS.length !== 15) {
-      newErrors.numeroSUS = "Número do SUS deve ter 15 dígitos";
-    }
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    return formatted;
   };
 
   const handleSave = async () => {
-    if (!validateForm()) {
-      Alert.alert("Erro", "Por favor, corrija os erros no formulário");
+    if (!nome.trim() || !cpf.trim() || !dataNascimento.trim() || !numeroSUS.trim()) {
+      Alert.alert("Erro", "Todos os campos obrigatórios devem ser preenchidos");
       return;
     }
 
+    const patientData = {
+      nome,
+      nomeSocial,
+      cpf,
+      dataNascimento,
+      numeroSUS,
+    };
+
     try {
-      await AsyncStorage.setItem("@paciente", JSON.stringify(formData));
+      await AsyncStorage.setItem("@paciente", JSON.stringify(patientData));
       Alert.alert("Sucesso", "Paciente cadastrado com sucesso!", [
         { text: "OK", onPress: () => router.push("/infosClinicas") },
       ]);
@@ -97,97 +87,157 @@ const CadastroPaciente = () => {
 
   const isFormValid = () => {
     return (
-      formData.nome.trim() !== "" &&
-      formData.cpf.trim() !== "" &&
-      formData.dataNascimento.trim() !== "" &&
-      formData.numeroSUS.trim() !== "" &&
-      Object.keys(errors).length === 0
+      nome.trim() !== "" &&
+      cpf.trim() !== "" &&
+      dataNascimento.trim() !== "" &&
+      numeroSUS.trim() !== ""
     );
   };
 
   return (
     <SafeAreaView style={styles.container}>
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+          <Ionicons name="arrow-back" size={24} color="#333" />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Cadastrar Paciente</Text>
+        <View style={styles.headerSpacer} />
+      </View>
+
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={{ flex: 1 }}
       >
         <ScrollView contentContainerStyle={styles.scrollContent}>
-          <Card
-            title="Informações Pessoais"
-            iconName="person-add"
-            style={{ width: windowWidth > 600 ? "90%" : "95%" }}
-          >
-            <CustomInput
-              label="Nome Completo"
-              required
-              placeholder="Digite o nome completo"
-              value={formData.nome}
-              onChangeText={(text) => updateFormData("nome", text)}
-              error={errors.nome}
-            />
+          <View style={[styles.card, { width: windowWidth > 600 ? "90%" : "95%" }]}>
+            <View style={styles.cardHeader}>
+              <Ionicons name="person-add" size={24} color="white" />
+              <Text style={styles.cardTitle}>Informações Pessoais</Text>
+            </View>
 
-            <View style={styles.divider} />
+            <View style={styles.cardContent}>
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>
+                  Nome Completo: <Text style={styles.required}>*</Text>
+                </Text>
+                <View style={styles.inputContainer}>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Digite o nome completo"
+                    placeholderTextColor="rgba(0, 0, 0, 0.3)"
+                    value={nome}
+                    onChangeText={setNome}
+                  />
+                </View>
+              </View>
 
-            <CustomInput
-              label="Nome Social"
-              placeholder="Digite o nome social (se aplicável)"
-              value={formData.nomeSocial}
-              onChangeText={(text) => updateFormData("nomeSocial", text)}
-            />
+              <View style={styles.divider} />
 
-            <View style={styles.divider} />
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>Nome Social:</Text>
+                <View style={styles.inputContainer}>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Digite o nome social (se aplicável)"
+                    placeholderTextColor="rgba(0, 0, 0, 0.3)"
+                    value={nomeSocial}
+                    onChangeText={setNomeSocial}
+                  />
+                </View>
+              </View>
 
-            <CustomInput
-              label="CPF"
-              required
-              iconName="card"
-              placeholder="000.000.000-00"
-              value={formData.cpf}
-              onChangeText={(text) => updateFormData("cpf", formatCPF(text))}
-              keyboardType="numeric"
-              maxLength={14}
-              error={errors.cpf}
-            />
+              <View style={styles.divider} />
 
-            <View style={styles.divider} />
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>
+                  CPF: <Text style={styles.required}>*</Text>
+                </Text>
+                <View style={styles.inputContainer}>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="000.000.000-00"
+                    placeholderTextColor="rgba(0, 0, 0, 0.3)"
+                    value={cpf}
+                    onChangeText={(text) => setCpf(formatCPF(text))}
+                    keyboardType="numeric"
+                    maxLength={14}
+                  />
+                  <Ionicons
+                    name="card"
+                    size={24}
+                    color="#666"
+                    style={styles.inputIcon}
+                  />
+                </View>
+              </View>
 
-            <CustomInput
-              label="Data de Nascimento"
-              required
-              iconName="calendar"
-              placeholder="DD/MM/AAAA"
-              value={formData.dataNascimento}
-              onChangeText={(text) => updateFormData("dataNascimento", formatDate(text))}
-              keyboardType="numeric"
-              maxLength={10}
-              error={errors.dataNascimento}
-            />
+              <View style={styles.divider} />
 
-            <View style={styles.divider} />
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>
+                  Data de Nascimento: <Text style={styles.required}>*</Text>
+                </Text>
+                <View style={styles.inputContainer}>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="DD/MM/AAAA"
+                    placeholderTextColor="rgba(0, 0, 0, 0.3)"
+                    value={dataNascimento}
+                    onChangeText={(text) => setDataNascimento(formatDate(text))}
+                    keyboardType="numeric"
+                    maxLength={10}
+                  />
+                  <Ionicons
+                    name="calendar"
+                    size={24}
+                    color="#666"
+                    style={styles.inputIcon}
+                  />
+                </View>
+              </View>
 
-            <CustomInput
-              label="Número do SUS"
-              required
-              iconName="medical"
-              placeholder="Digite o número do cartão SUS"
-              value={formData.numeroSUS}
-              onChangeText={(text) => updateFormData("numeroSUS", text)}
-              keyboardType="numeric"
-              maxLength={15}
-              helperText="O cartão SUS possui 15 dígitos numéricos"
-              error={errors.numeroSUS}
-            />
-          </Card>
+              <View style={styles.divider} />
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>
+                  Número do SUS: <Text style={styles.required}>*</Text>
+                </Text>
+                <View style={styles.inputContainer}>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Digite o número do cartão SUS"
+                    placeholderTextColor="rgba(0, 0, 0, 0.3)"
+                    value={numeroSUS}
+                    onChangeText={setNumeroSUS}
+                    keyboardType="numeric"
+                  />
+                  <Ionicons
+                    name="medical"
+                    size={24}
+                    color="#666"
+                    style={styles.inputIcon}
+                  />
+                </View>
+                <Text style={styles.helperText}>
+                  O cartão SUS possui 15 dígitos numéricos
+                </Text>
+              </View>
+            </View>
+          </View>
 
           <View style={styles.buttonContainer}>
-            <ButtonWithIcon
-              title="Salvar Cadastro"
-              iconName="save"
+            <TouchableOpacity
+              style={[
+                styles.saveButton,
+                { width: windowWidth > 600 ? "60%" : "90%" },
+                !isFormValid() && styles.saveButtonDisabled,
+              ]}
               onPress={handleSave}
-              backgroundColor={colors.darkBlue500}
-              width={windowWidth > 600 ? "60%" : "90%"}
               disabled={!isFormValid()}
-            />
+            >
+              <Ionicons name="save" size={24} color="white" style={styles.buttonIcon} />
+              <Text style={styles.saveButtonText}>Salvar Cadastro</Text>
+            </TouchableOpacity>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -200,9 +250,90 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#f8f9fa",
   },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingVertical: 15,
+    backgroundColor: "#fff",
+    borderBottomWidth: 1,
+    borderBottomColor: "#e0e0e0",
+  },
+  backButton: {
+    padding: 8,
+  },
+  headerTitle: {
+    fontSize: 20,
+    fontWeight: "bold",
+    color: "#333",
+  },
+  headerSpacer: {
+    width: 40,
+  },
   scrollContent: {
     alignItems: "center",
     paddingVertical: 20,
+  },
+  card: {
+    backgroundColor: "#fff",
+    borderRadius: 12,
+    marginBottom: 20,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+    overflow: "hidden",
+  },
+  cardHeader: {
+    backgroundColor: "#4CAF50",
+    padding: 15,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  cardTitle: {
+    color: "white",
+    fontSize: 18,
+    fontWeight: "bold",
+    marginLeft: 10,
+  },
+  cardContent: {
+    padding: 15,
+  },
+  inputGroup: {
+    marginBottom: 5,
+  },
+  label: {
+    fontSize: 16,
+    fontWeight: "bold",
+    color: "#555",
+    marginBottom: 8,
+  },
+  required: {
+    color: "#F44336",
+  },
+  inputContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#ccc",
+    borderRadius: 8,
+    backgroundColor: "#fff",
+  },
+  input: {
+    flex: 1,
+    padding: 12,
+    fontSize: 16,
+  },
+  inputIcon: {
+    paddingRight: 12,
+  },
+  helperText: {
+    fontSize: 12,
+    color: "#666",
+    marginTop: 4,
+    marginLeft: 4,
   },
   divider: {
     height: 1,
@@ -214,6 +345,33 @@ const styles = StyleSheet.create({
     marginTop: 10,
     marginBottom: 30,
     width: "100%",
+  },
+  saveButton: {
+    backgroundColor: colors.darkBlue500,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    elevation: 3,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
+    marginBottom: 20,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    minHeight: 50,
+  },
+  saveButtonDisabled: {
+    opacity: 0.6,
+  },
+  buttonIcon: {
+    marginRight: 10,
+  },
+  saveButtonText: {
+    fontSize: 18,
+    fontWeight: "bold",
+    color: "white",
   },
 });
 

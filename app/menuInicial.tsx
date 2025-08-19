@@ -1,4 +1,5 @@
 "use client";
+import React from "react";
 import {
   View,
   Text,
@@ -6,6 +7,7 @@ import {
   SafeAreaView,
   Dimensions,
   TouchableOpacity,
+  Alert,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -13,6 +15,15 @@ import { Ionicons } from "@expo/vector-icons";
 const MenuInicial = () => {
   const router = useRouter();
   const windowWidth = Dimensions.get("window").width;
+
+  const handleNavigation = (route: string) => {
+    try {
+      router.push(route);
+    } catch (error) {
+      console.error("Erro na navegação:", error);
+      Alert.alert("Erro", "Não foi possível abrir esta tela. Tente novamente.");
+    }
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -27,7 +38,8 @@ const MenuInicial = () => {
             styles.menuCard,
             { width: windowWidth > 600 ? "45%" : "90%" },
           ]}
-          onPress={() => router.push("/cadastrarPaciente")}
+          onPress={() => handleNavigation("/cadastrarPaciente")}
+          activeOpacity={0.7}
         >
           <View style={[styles.iconContainer, { backgroundColor: "#4CAF50" }]}>
             <Ionicons
@@ -47,7 +59,8 @@ const MenuInicial = () => {
             styles.menuCard,
             { width: windowWidth > 600 ? "45%" : "90%" },
           ]}
-          onPress={() => router.push("/acompanhamento")}
+          onPress={() => handleNavigation("/acompanhamento")}
+          activeOpacity={0.7}
         >
           <View style={[styles.iconContainer, { backgroundColor: "#2196F3" }]}>
             <Ionicons

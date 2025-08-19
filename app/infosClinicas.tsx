@@ -13,32 +13,18 @@ import { useRouter } from "expo-router";
 import Checkbox from 'expo-checkbox';
 import { colors } from "@/styles/colors";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import ButtonWithIcon from "@/components/Button";
-
-interface ClinicalData {
-  checkedItems: { [key: string]: boolean };
-  otherComplication: string;
-  otherComorbidity: string;
-}
-
-interface SectionData {
-  title: string;
-  data: string[];
-}
+import { Ionicons } from "@expo/vector-icons";
 
 const InfosClinicas = () => {
   const router = useRouter();
 
-  const [clinicalData, setClinicalData] = useState<ClinicalData>({
-    checkedItems: {},
-    otherComplication: "",
-    otherComorbidity: "",
-  });
-
+  const [checkedItems, setCheckedItems] = useState<{ [key: string]: boolean }>({});
+  const [otherComplication, setOtherComplication] = useState("");
+  const [otherComorbidity, setOtherComorbidity] = useState("");
   const [showComplicationInput, setShowComplicationInput] = useState(false);
   const [showComorbidityInput, setShowComorbidityInput] = useState(false);
 
-  const sections: SectionData[] = [
+  const sections = [
     {
       title: "Tempo de enfermidade",
       data: ["Até 3 anos", "3 a 5 anos", "Mais de 5 anos", "Mais de 10 anos", "Mais de 20 anos"]
@@ -58,16 +44,19 @@ const InfosClinicas = () => {
   ];
 
   const handleCheckboxChange = (title: string) => {
-    setClinicalData((prev: ClinicalData) => ({
-      ...prev,
-      checkedItems: {
-        ...prev.checkedItems,
-        [title]: !prev.checkedItems[title],
-      }
+    setCheckedItems((prevState: { [key: string]: boolean }) => ({
+      ...prevState,
+      [title]: !prevState[title],
     }));
   };
 
   const handleSaveClinicalInfo = async () => {
+    const clinicalData = {
+      checkedItems,
+      otherComplication,
+      otherComorbidity,
+    };
+  
     try {
       await AsyncStorage.mergeItem("@paciente", JSON.stringify({ clinicalData }));
       router.push("/medicamentos");
@@ -77,7 +66,7 @@ const InfosClinicas = () => {
     }
   };
 
-  const renderSection = (section: SectionData) => (
+  const renderSection = (section: { title: string; data: string[] }) => (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{section.title}</Text>
       
@@ -89,14 +78,13 @@ const InfosClinicas = () => {
         >
           <Checkbox
             style={styles.checkbox}
-            value={!!clinicalData.checkedItems[item]}
+            value={!!checkedItems[item]}
             onValueChange={() => handleCheckboxChange(item)}
           />
           <Text style={styles.checkboxText}>{item}</Text>
         </TouchableOpacity>
       ))}
 
-      {/* Inputs adicionais para Complicações e Comorbidades */}
       {section.title === "Complicações" && (
         <View style={styles.additionalInputContainer}>
           <TouchableOpacity
@@ -109,8 +97,8 @@ const InfosClinicas = () => {
             <TextInput
               style={styles.input}
               placeholder="Digite outra complicação"
-              value={clinicalData.otherComplication}
-              onChangeText={(text: string) => setClinicalData((prev: ClinicalData) => ({ ...prev, otherComplication: text }))}
+              value={otherComplication}
+              onChangeText={setOtherComplication}
             />
           )}
         </View>
@@ -128,8 +116,8 @@ const InfosClinicas = () => {
             <TextInput
               style={styles.input}
               placeholder="Digite outra comorbidade"
-              value={clinicalData.otherComorbidity}
-              onChangeText={(text: string) => setClinicalData((prev: ClinicalData) => ({ ...prev, otherComorbidity: text }))}
+              value={otherComorbidity}
+              onChangeText={setOtherComorbidity}
             />
           )}
         </View>
@@ -139,20 +127,27 @@ const InfosClinicas = () => {
 
   return (
     <SafeAreaView style={styles.container}>
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+          <Ionicons name="arrow-back" size={24} color="#333" />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Informações Clínicas</Text>
+        <View style={styles.headerSpacer} />
+      </View>
+
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <Text style={styles.pageTitle}>INFORMAÇÕES CLÍNICAS</Text>
         
         {sections.map(renderSection)}
 
         <View style={styles.buttonContainer}>
-          <ButtonWithIcon
-            title="Avançar"
-            iconName="arrow-forward"
+          <TouchableOpacity 
+            style={styles.nextButton}
             onPress={handleSaveClinicalInfo}
-            backgroundColor={colors.softblue500}
-            textColor="#000"
-            width="90%"
-          />
+          >
+            <Ionicons name="arrow-forward" size={24} color="#000" style={styles.buttonIcon} />
+            <Text style={styles.nextButtonText}>AVANÇAR</Text>
+          </TouchableOpacity>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -163,6 +158,27 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#FFFFFF",
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingVertical: 15,
+    backgroundColor: "#fff",
+    borderBottomWidth: 1,
+    borderBottomColor: "#e0e0e0",
+  },
+  backButton: {
+    padding: 8,
+  },
+  headerTitle: {
+    fontSize: 20,
+    fontWeight: "bold",
+    color: "#333",
+  },
+  headerSpacer: {
+    width: 40,
   },
   scrollContent: {
     paddingHorizontal: 20,
@@ -236,6 +252,26 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 20,
     marginBottom: 30,
+  },
+  nextButton: {
+    backgroundColor: colors.softblue500,
+    paddingVertical: 15,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#000",
+    flexDirection: "row",
+    justifyContent: "center",
+    minWidth: 200,
+  },
+  nextButtonText: {
+    color: "#000",
+    fontWeight: "bold",
+    fontSize: 20,
+  },
+  buttonIcon: {
+    marginRight: 10,
   },
 });
 
